@@ -37,3 +37,7 @@ npm run build
 ## Disclaimer
 
 Static heuristic checks do not guarantee a site is safe. Always verify the registrable domain before connecting a wallet or signing a transaction.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full text.
