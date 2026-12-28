@@ -111,6 +111,13 @@ describe("JS drainer pattern detection", () => {
     expect(result.score).toBeGreaterThan(50);
   });
 
+  it("matches mixed-case wallet substrings once and reports their canonical spelling", () => {
+    const result = analyzeHtml("myPERMIT2Helper myPERMIT2Helper eth_\u017Fign");
+    expect(result.score).toBe(24);
+    expect(result.findings.map((finding) => finding.id)).toEqual(["js-permit2"]);
+    expect(result.findings[0].detail).toContain("contains Permit2,");
+  });
+
   it("detects heavy hex escape obfuscation", () => {
     const html = Array.from({ length: 10 }, (_, i) => `\\x${(60 + i).toString(16)}`).join("");
     const result = analyzeHtml(`<script>var s = "${html}";</script>`);
