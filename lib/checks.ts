@@ -165,31 +165,39 @@ function headerValue(headers: HeaderMap, name: string): string {
 
 export function analyzeUrlHeuristics(url: string): { findings: Finding[]; score: number } {
   const findings: Finding[] = [];
+  const score = appendUrlFindings(url, findings);
+  return { findings, score };
+}
+
+function appendUrlFindings(url: string, findings: Finding[]): number {
   let score = 0;
+  function add(points: number, finding: Finding) {
+    if (findings.some((existing) => existing.id === finding.id)) return;
+    findings.push(finding);
+    score += points;
+  }
+
   const hostname = hostnameOf(url);
   const freeHost = hostname ? isFreeHost(hostname) : null;
   const keywords = matchedKeywords(`${url} ${hostname}`);
   const official = hostname ? isOfficialHost(hostname) : false;
 
   if (freeHost && keywords.length > 0 && !official) {
-    score += 55;
-    findings.push({
+    add(55, {
       id: "host-free-brand",
       title: "Free hosting combined with crypto keywords",
       severity: "HIGH_RISK",
       detail: `${hostname} is on ${freeHost} and contains crypto lure terms: ${keywords.join(", ")}.`,
     });
   } else if (freeHost && !official) {
-    score += 12;
-    findings.push({
+    add(12, {
       id: "host-free",
       title: "Free or static hosting domain",
       severity: "WARN",
       detail: `${hostname} is hosted on ${freeHost}, a common platform for disposable phishing pages.`,
     });
   } else if (keywords.length > 0 && !official) {
-    score += 8;
-    findings.push({
+    add(8, {
       id: "url-brand-keywords",
       title: "Crypto brand or claim keywords in the URL",
       severity: "WARN",
@@ -199,16 +207,14 @@ export function analyzeUrlHeuristics(url: string): { findings: Finding[]; score:
 
   const lookalike = hostname ? detectLookalike(hostname) : null;
   if (lookalike === "punycode") {
-    score += 25;
-    findings.push({
+    add(25, {
       id: "host-punycode",
       title: "Punycode hostname",
       severity: "HIGH_RISK",
       detail: `${hostname} uses punycode (xn--), which is frequently used for homograph phishing.`,
     });
   } else if (lookalike) {
-    score += 40;
-    findings.push({
+    add(40, {
       id: "host-lookalike",
       title: "Lookalike brand domain",
       severity: "HIGH_RISK",
@@ -216,7 +222,7 @@ export function analyzeUrlHeuristics(url: string): { findings: Finding[]; score:
     });
   }
 
-  return { findings, score };
+  return score;
 }
 
 export function analyzeRedirects(inputUrl: string, finalUrl: string, redirectChain: string[]): { findings: Finding[]; score: number } {
@@ -410,30 +416,11 @@ export function analyzeHtml(html: string): { findings: Finding[]; score: number 
   return { findings, score };
 }
 
-function mergeScoredFindings(
-  primary: { findings: Finding[]; score: number },
-  extra: { findings: Finding[]; score: number },
-): { findings: Finding[]; score: number } {
-  const findings = [...primary.findings];
-  let score = primary.score;
-  const seen = new Set(findings.map((finding) => finding.id));
-  let added = false;
-  for (const finding of extra.findings) {
-    if (!seen.has(finding.id)) {
-      findings.push(finding);
-      seen.add(finding.id);
-      added = true;
-    }
-  }
-  if (added) score += extra.score;
-  return { findings, score };
-}
-
 export function runChecks(input: CheckInput): { findings: Finding[]; score: number; severity: Severity } {
-  const finalUrlChecks = analyzeUrlHeuristics(input.finalUrl || input.inputUrl);
-  const inputUrlChecks =
-    input.inputUrl !== input.finalUrl ? analyzeUrlHeuristics(input.inputUrl) : { findings: [], score: 0 };
-  const url = mergeScoredFindings(finalUrlChecks, inputUrlChecks);
+  const url = analyzeUrlHeuristics(input.finalUrl || input.inputUrl);
+  if (input.inputUrl !== input.finalUrl) {
+    url.score += appendUrlFindings(input.inputUrl, url.findings);
+  }
 
   const redirects = analyzeRedirects(input.inputUrl, input.finalUrl, input.redirectChain);
   const headers = analyzeHeaders(input.headers, input.finalUrl);

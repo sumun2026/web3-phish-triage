@@ -3,6 +3,7 @@ import {
   analyzeHtml,
   analyzeUrlHeuristics,
   buildMarkdownReport,
+  buildScanResult,
   runChecks,
   scoreToSeverity,
 } from "../lib/checks";
@@ -142,6 +143,26 @@ describe("risk scoring", () => {
     });
     expect(result.severity).toBe("SAFE");
     expect(result.score).toBeLessThanOrEqual(19);
+  });
+
+  it("scores a shared lookalike only once when a redirect drops the claim keyword", () => {
+    const inputUrl = "https://metam4sk.example/claim";
+    const finalUrl = "https://metam4sk.example/";
+    const result = buildScanResult({
+      inputUrl,
+      finalUrl,
+      status: 200,
+      redirectChain: [inputUrl, finalUrl],
+      headers: new Headers({
+        "strict-transport-security": "max-age=63072000",
+        "content-security-policy": "default-src 'self'",
+        "x-frame-options": "DENY",
+      }),
+      html: "<html><body>Example</body></html>",
+    });
+    expect(result.findings.map((finding) => finding.id)).toEqual(["host-lookalike", "url-brand-keywords"]);
+    expect(result.score).toBe(48);
+    expect(result.markdownReport).toContain("# Web3 Phish Triage — WARN");
   });
 
   it("scores a drainer page on free hosting as HIGH_RISK", () => {
