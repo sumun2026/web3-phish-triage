@@ -35,14 +35,15 @@ export const OFFICIAL_BRAND_HOSTS = [
 
 const LOOKALIKE_BRANDS = ["metamask", "phantom", "uniswap", "opensea", "walletconnect", "coinbase", "binance"];
 
-const DRAINER_PATTERNS: Array<{ id: string; needle: string; title: string; points: number }> = [
-  { id: "js-eth-sign", needle: "eth_sign", title: "eth_sign wallet request", points: 22 },
-  { id: "js-set-approval-for-all", needle: "setApprovalForAll", title: "setApprovalForAll approval pattern", points: 28 },
-  { id: "js-permit2", needle: "Permit2", title: "Permit2 signature pattern", points: 24 },
-  { id: "js-increase-allowance", needle: "increaseAllowance", title: "increaseAllowance pattern", points: 22 },
+// Keep these as literal identifiers: the report uses the regex source for display.
+const DRAINER_PATTERNS: Array<{ id: string; needle: RegExp; title: string; points: number }> = [
+  { id: "js-eth-sign", needle: /eth_sign/i, title: "eth_sign wallet request", points: 22 },
+  { id: "js-set-approval-for-all", needle: /setApprovalForAll/i, title: "setApprovalForAll approval pattern", points: 28 },
+  { id: "js-permit2", needle: /Permit2/i, title: "Permit2 signature pattern", points: 24 },
+  { id: "js-increase-allowance", needle: /increaseAllowance/i, title: "increaseAllowance pattern", points: 22 },
   {
     id: "js-switch-chain",
-    needle: "wallet_switchEthereumChain",
+    needle: /wallet_switchEthereumChain/i,
     title: "wallet_switchEthereumChain request",
     points: 12,
   },
@@ -367,7 +368,7 @@ export function analyzeHtml(html: string): { findings: Finding[]; score: number 
     });
   }
 
-  if (/\bFunction\s*\(/.test(source) || /\bnew\s+Function\s*\(/.test(source)) {
+  if (/\bFunction\s*\(/.test(source)) {
     score += 14;
     findings.push({
       id: "js-function",
@@ -388,15 +389,14 @@ export function analyzeHtml(html: string): { findings: Finding[]; score: number 
     });
   }
 
-  const lowerSource = source.toLowerCase();
   for (const pattern of DRAINER_PATTERNS) {
-    if (lowerSource.includes(pattern.needle.toLowerCase())) {
+    if (pattern.needle.test(source)) {
       score += pattern.points;
       findings.push({
         id: pattern.id,
         title: pattern.title,
         severity: pattern.points >= 20 ? "HIGH_RISK" : "WARN",
-        detail: `The page source contains ${pattern.needle}, a wallet interaction often abused by drainers.`,
+        detail: `The page source contains ${pattern.needle.source}, a wallet interaction often abused by drainers.`,
       });
     }
   }
